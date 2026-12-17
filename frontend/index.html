@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShadowSense</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23050b1a' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2322d3ee'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M5 20c4-7 9-10 15-10s11 3 15 10c-4 7-9 10-15 10S9 27 5 20z" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="20" cy="20" r="5" fill="currentColor"/>
+      </svg>
+      <div>
+        <div class="brand-name">SHADOWSENSE</div>
+        <div class="tagline">See Beyond the Darkness.</div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="Main">
+      <button class="nav-btn active" data-view="dashboard">Dashboard</button>
+      <button class="nav-btn" data-view="events">Event history</button>
+      <button class="nav-btn" data-view="snapshots">Snapshots</button>
+      <button class="nav-btn" data-view="performance">Performance</button>
+      <button class="nav-btn" data-view="settings">Settings</button>
+    </nav>
+
+    <div class="side-note">
+      Video is processed on this computer only. No faces are recognised and nothing is sent to the cloud.
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 id="page-title">Dashboard</h1>
+      <div class="pills">
+        <span class="pill" id="pill-backend"><i></i><span>Backend</span></span>
+        <span class="pill" id="pill-camera"><i></i><span>Camera</span></span>
+        <span class="pill" id="pill-ai"><i></i><span>AI</span></span>
+      </div>
+    </header>
+
+    <div class="banner bad hidden" id="backend-banner">
+      Cannot reach the ShadowSense backend. Start it with <code>python app.py</code> in the backend folder, then reload this page.
+    </div>
+
+    <!-- ================= Dashboard ================= -->
+    <section class="view active" id="view-dashboard">
+      <div class="tiles">
+        <div class="tile"><div class="tile-label">Camera</div><div class="tile-value" id="t-camera">-</div><div class="tile-sub" id="t-camera-sub">&nbsp;</div></div>
+        <div class="tile"><div class="tile-label">AI detection</div><div class="tile-value" id="t-ai">-</div><div class="tile-sub" id="t-ai-sub">&nbsp;</div></div>
+        <div class="tile glow"><div class="tile-label">People in view</div><div class="tile-value big" id="t-persons">0</div><div class="tile-sub" id="t-events">0 events logged</div></div>
+        <div class="tile"><div class="tile-label">Best confidence</div><div class="tile-value" id="t-conf">-</div><div class="tile-sub">current frame</div></div>
+        <div class="tile"><div class="tile-label">Frames per second</div><div class="tile-value" id="t-fps">-</div><div class="tile-sub" id="t-camfps">&nbsp;</div></div>
+        <div class="tile"><div class="tile-label">Processing latency</div><div class="tile-value" id="t-latency">-</div><div class="tile-sub" id="t-latency-sub">&nbsp;</div></div>
+      </div>
+
+      <div class="grid-main">
+        <div class="card feed-card">
+          <div class="card-head">
+            <h2>Live camera feed</h2>
+            <div class="controls">
+              <div class="segmented" role="group" aria-label="Video mode">
+                <button id="mode-original" data-mode="original" class="seg active">Original</button>
+                <button id="mode-enhanced" data-mode="enhanced" class="seg">Enhanced</button>
+              </div>
+              <button class="btn" id="btn-snapshot">Take snapshot</button>
+              <button class="btn primary" id="btn-run">Stop processing</button>
+            </div>
+          </div>
+          <div class="feed-wrap">
+            <img id="feed" alt="Live video from the ESP32-CAM with person detections" src="/api/video_feed">
+          </div>
+          <div class="banner bad hidden" id="camera-banner"></div>
+          <div class="banner bad hidden" id="ai-banner"></div>
+          <div class="banner warn hidden" id="dark-banner">
+            The scene is very dark. Enhancement brightens what the camera captured but cannot recover detail it never saw. Add light for reliable detection.
+          </div>
+        </div>
+
+        <div class="side-col">
+          <div class="card">
+            <div class="card-head"><h2>Recent events</h2><button class="link" data-goto="events">See all</button></div>
+            <ul class="mini-events" id="mini-events"></ul>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Scene light</h2></div>
+            <div class="meter"><div class="meter-fill" id="light-fill"></div></div>
+            <div class="tile-sub" id="light-text">Waiting for video</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Events ================= -->
+    <section class="view" id="view-events">
+      <div class="card">
+        <div class="card-head"><h2>Event history</h2><button class="btn danger" id="btn-clear-events">Clear event history</button></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>People</th><th>Best confidence</th><th>Video mode</th><th>Snapshot</th></tr></thead>
+            <tbody id="events-body"></tbody>
+          </table>
+        </div>
+        <p class="empty hidden" id="events-empty">No people detected yet. An event is logged when someone enters the view, then again after the cooldown set in Settings.</p>
+      </div>
+    </section>
+
+    <!-- ================= Snapshots ================= -->
+    <section class="view" id="view-snapshots">
+      <div class="card">
+        <div class="card-head"><h2>Snapshot gallery</h2><button class="btn danger" id="btn-clear-snaps">Delete all snapshots</button></div>
+        <div class="gallery" id="gallery"></div>
+        <p class="empty hidden" id="gallery-empty">No snapshots yet. Use Take snapshot on the dashboard, or turn on automatic snapshots in Settings.</p>
+      </div>
+    </section>
+
+    <!-- ================= Performance ================= -->
+    <section class="view" id="view-performance">
+      <div class="grid-two">
+        <div class="card perf" data-perf="original">
+          <div class="card-head"><h2>Original video</h2></div>
+          <dl class="stats"></dl>
+          <div class="controls"><button class="btn primary" data-record="original">Record to CSV</button><button class="btn" data-reset="original">Reset</button></div>
+        </div>
+        <div class="card perf" data-perf="enhanced">
+          <div class="card-head"><h2>Enhanced video</h2></div>
+          <dl class="stats"></dl>
+          <div class="controls"><button class="btn primary" data-record="enhanced">Record to CSV</button><button class="btn" data-reset="enhanced">Reset</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Live frame rate and latency</h2>
+          <span class="legend"><i class="dot cyan"></i>FPS <i class="dot blue"></i>Latency (ms)</span></div>
+        <canvas id="chart" height="160"></canvas>
+      </div>
+      <div class="card prose">
+        <h2>How to compare fairly</h2>
+        <p>Measurements only count frames processed while the camera is connected and the AI model is ready. Run the scene in Original mode for a minute and press Record to CSV, then switch to Enhanced for the same scene and record again. Rows are appended to <code>results/performance_comparison.csv</code>.</p>
+        <p>Live measurements show speed and confidence only. Precision, recall and F1 need labelled images: run <code>python evaluate.py</code> as described in <code>dataset/README.md</code>.</p>
+      </div>
+    </section>
+
+    <!-- ================= Settings ================= -->
+    <section class="view" id="view-settings">
+      <form class="settings" id="settings-form" autocomplete="off">
+        <div class="card">
+          <div class="card-head"><h2>Camera</h2></div>
+          <label class="field"><span>ESP32-CAM stream URL</span>
+            <input type="text" data-setting="camera_url" placeholder="http://<camera-ip>:81/stream" spellcheck="false"></label>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Detection</h2></div>
+          <label class="field check"><input type="checkbox" data-setting="detection_enabled"><span>Detect people with YOLO</span></label>
+          <label class="field"><span>Confidence threshold <output data-out="confidence"></output></span>
+            <input type="range" data-setting="confidence" step="0.05"></label>
+          <label class="field"><span>Inference image size</span>
+            <select data-setting="imgsz"><option>320</option><option>416</option><option>480</option><option>640</option></select></label>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Low-light enhancement</h2></div>
+          <label class="field"><span>Strength <output data-out="strength"></output></span><input type="range" data-setting="strength" step="0.05"></label>
+          <label class="field"><span>Gamma <output data-out="gamma"></output></span><input type="range" data-setting="gamma" step="0.1"></label>
+          <label class="field"><span>CLAHE clip limit <output data-out="clahe_clip"></output></span><input type="range" data-setting="clahe_clip" step="0.5"></label>
+          <label class="field"><span>Brightness <output data-out="brightness"></output></span><input type="range" data-setting="brightness" step="5"></label>
+          <label class="field"><span>Contrast <output data-out="contrast"></output></span><input type="range" data-setting="contrast" step="0.05"></label>
+          <label class="field check"><input type="checkbox" data-setting="denoise"><span>Reduce noise (cleaner picture, slower)</span></label>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Events and snapshots</h2></div>
+          <label class="field"><span>Cooldown between events (seconds)</span><input type="number" data-setting="cooldown_s" step="1"></label>
+          <label class="field check"><input type="checkbox" data-setting="snapshots_enabled"><span>Save a snapshot automatically when a person is detected</span></label>
+          <p class="hint">Off by default. Snapshots are stored in the <code>snapshots</code> folder on this computer and may show people, so keep them private.</p>
+          <label class="field"><span>Video quality (JPEG) <output data-out="jpeg_quality"></output></span><input type="range" data-setting="jpeg_quality" step="5"></label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn primary">Save settings</button>
+          <span class="hint" id="settings-msg"></span>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+<div class="toast hidden" id="toast" role="status"></div>
+<script src="/static/script.js"></script>
+</body>
+</html>
