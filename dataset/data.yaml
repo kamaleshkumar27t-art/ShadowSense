@@ -1,0 +1,8 @@
+# Replace the placeholder location splits with your collected, annotated data.
+path: .
+train: images/train
+val: images/valid
+test: images/test
+
+names:
+  0: person

@@ -1,1 +1,1 @@
-timestamp,source,mode,samples,fps,avg_enhance_ms,avg_inference_ms,avg_confidence,detections,tp,fp,fn,precision,recall,f1,notes
+model,weights,split,precision,recall,map50,map50_95,recall_at_fixed_far,false_alarm_rate,notes
